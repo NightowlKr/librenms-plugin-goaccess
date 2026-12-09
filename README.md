@@ -182,6 +182,10 @@ The browser checks also cover GoAccess 1.9.4 (`f79fb60df47b1c637174d61c67a207432
 
 For JSON export, the browser test reads the sandbox attribute from the production Blade view and runs each upstream version's actual export function and link template against synthetic panel data. It must observe a `goaccess-<timestamp>.json` download containing the expected JSON. Run browser checks in an environment that permits the test browser to write temporary downloads.
 
+## Release maintenance
+
+See [Branches and releases](docs/RELEASING.md) for the branching policy and release checklist, and [AGENTS.md](AGENTS.md) for shared work instructions.
+
 ## License
 
 GPL-3.0-or-later; see [LICENSE](LICENSE). LibreNMS declares `GPL-3.0-or-later` in its `composer.json`, and the referenced ExamplePlugin/Hook sources carry the same GPL version-or-later notice. This plugin uses the same license for compatibility. GoAccess binaries, generated reports and third-party assets are not distributed in this repository; their existing licenses remain applicable.
