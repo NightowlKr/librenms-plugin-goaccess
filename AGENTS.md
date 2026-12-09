@@ -4,13 +4,14 @@ Read [the release guide](docs/RELEASING.md) before working on branches, version 
 
 ## Branches and releases
 
-- Use a short-lived work branch and a pull request for changes. For a release that needs several changes tested together, the release owner must [reserve `dev-MAJOR.MINOR.PATCH` on GitHub](docs/RELEASING.md#reserve-a-release-work-branch) before creating a local branch with that name. Proceed only after GitHub confirms the creation, or when taking over an existing branch through an explicit handoff.
-- Preserve numeric maintenance branches such as `0.2` and `0.10`. GitHub protects these from deletion and automatically deletes eligible work branches after their PRs are merged.
-- Use unpadded versions such as `v0.2.0` and `v0.2.10`. Tag the exact commit that passes release verification, following the release guide.
+- The designated maintainer who can approve and merge PRs [opens the shared `dev-MAJOR.MINOR` branch](docs/RELEASING.md#open-a-development-series) on GitHub. Start series work from that branch in a uniquely named local branch such as `dev-0.2.local/report-path-a13f`.
+- Before publishing, check the upstream series branch and existing PRs. Rename the local branch to `dev-0.2.fix/report-path-a13f`, push it, and open the PR into `dev-0.2`.
+- Promote a frozen series commit to `main` through a `release/MAJOR.MINOR.PATCH` branch. Use unpadded tags such as `v0.2.0` on the exact commit that passes release verification. Follow the [rollover sequence](docs/RELEASING.md#publish-and-roll-over) before retiring the previous development branch.
+- Preserve numeric maintenance branches such as `0.2` and `0.10`. GitHub protects these from deletion and automatically deletes eligible PR head branches, including the published work and promotion branches.
 - Treat publishing releases, changing tags or repository settings, and deploying to production as separate actions that require an explicit request.
 
 ## Shared work
 
 - Check the current branch and worktree status before editing. Check for an existing branch or PR before opening another for the same change.
-- When several agents work in parallel, give each contributor a uniquely named work branch and a separate checkout or worktree. Preserve existing changes. Reviewers can work read-only. The release owner is the sole writer on the shared `dev-MAJOR.MINOR.PATCH` branch and opens its release PR.
+- When several agents work in parallel, give each writer a unique task suffix and a separate checkout or worktree. Preserve existing changes. Reviewers can work read-only. The designated maintainer integrates approved PRs into the shared `dev-MAJOR.MINOR` branch.
 - Pass these instructions and the assigned file scope to any delegated agent. The PR owner integrates changes and reports the branch, commit, and verification results. One designated maintainer or agent handles the release tag and publication.

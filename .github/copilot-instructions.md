@@ -2,4 +2,4 @@
 
 Read the root `AGENTS.md` before editing. For branch, version, tag, or release work, also read `docs/RELEASING.md`.
 
-Preserve numeric maintenance branches such as `0.2`. GitHub automatically deletes eligible work branches after PR merge. Give each contributor a unique work branch and worktree. The release owner reserves `dev-MAJOR.MINOR.PATCH` using GitHub's create-only reference endpoint before creating the local branch, then owns its release PR.
+The designated maintainer creates `dev-MAJOR.MINOR`. Each contributor uses a separate worktree or checkout and a unique `dev-0.2.local/<task-id>` branch, renames it to `dev-0.2.fix/<task-id>` at publication, and opens a PR into `dev-0.2`. Promote releases through `release/MAJOR.MINOR.PATCH` and follow the release guide before retiring the old development branch. Preserve numeric maintenance branches such as `0.2`.

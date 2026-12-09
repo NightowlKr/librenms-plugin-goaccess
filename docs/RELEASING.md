@@ -3,47 +3,45 @@
 | Name | Role |
 | --- | --- |
 | `main` | Integrates the current release line. |
-| `docs/install-guide`, `fix/report-path` | Short-lived branches for individual changes. |
-| `dev-0.2.0` | Optional work branch for changes that need to be tested together before one release. |
+| `dev-0.2` | Shared integration branch for the `0.2.x` development series. |
+| `dev-0.2.local/report-path-a13f` | One contributor's local work branch. |
+| `dev-0.2.fix/report-path-a13f` | The published branch for that contributor's PR to `dev-0.2`. |
+| `release/0.2.0` | Temporary branch used to promote one frozen candidate to `main`. |
 | `0.2` | Maintenance branch for a supported `0.2.x` line. |
 | `v0.2.0`, `v0.2.10` | Tags for exact release commits, with three unpadded version components. |
 
-GitHub automatically deletes eligible PR head branches after merge. A [deletion protection ruleset](https://github.com/NightowlKr/librenms-plugin-goaccess/rules/29128098) covers branch names made from two numeric components, including future names such as `0.3` and `0.10`. Temporary names such as `dev-0.3.0` are eligible for cleanup. Keep a release series branch for as long as that series is supported.
+GitHub automatically deletes eligible PR head branches after merge. The [deletion protection ruleset](https://github.com/NightowlKr/librenms-plugin-goaccess/rules/29128098) covers numeric maintenance branches such as `0.2` and `0.10`. The shared development branch stays open during work by serving as the target of contributor PRs. At release time a separate `release/` branch serves as the head of the PR into `main`, so the maintainer controls when to delete the old development branch.
 
-## Reserve a release work branch
+## Open a development series
 
-Assign one release owner before starting a batch. The owner checks for an existing PR or release tag, then claims the branch with GitHub's [Create a reference](https://docs.github.com/en/rest/git/refs#create-a-reference) endpoint. A local branch check cannot detect another agent's clone. The create-only request lets one caller claim an unused remote name even when two callers check it at the same time.
+Designate a maintainer who can approve and merge PRs. The maintainer creates the shared `dev-MAJOR.MINOR` branch on GitHub from the agreed base commit. Use GitHub's [Create a reference](https://docs.github.com/en/rest/git/refs#create-a-reference) endpoint to claim a new name atomically. If creation conflicts or its outcome is uncertain, check the remote branch and coordinate with its owner. Keep fixes for a retired series on its maintenance branch.
 
-Example for a new `v0.2.0` batch. Set `base` to the existing maintenance branch or to `main` when the batch goes directly into `main`.
+This example opens `dev-0.2` from a reviewed `main` tip. The release owner can also supply another agreed commit as the base.
 
 ```sh
 (
   set -eu
   repo=NightowlKr/librenms-plugin-goaccess
-  version=0.2.0
-  branch="dev-$version"
-  base=0.2
-
-  prior_prs=$(gh pr list --repo "$repo" --head "$branch" --state all --json number --jq 'length')
-  tag_ref=$(git ls-remote --tags "https://github.com/$repo.git" "refs/tags/v$version")
-  if [ "$prior_prs" -ne 0 ] || [ -n "$tag_ref" ]; then
-    printf 'Existing PR history or release tag for %s. Coordinate with the release owner.\n' "$version" >&2
-    exit 1
-  fi
-
-  base_sha=$(gh api --method GET "repos/$repo/git/ref/heads/$base" --jq '.object.sha')
+  branch=dev-0.2
+  base_sha=$(gh api --method GET "repos/$repo/git/ref/heads/main" --jq '.object.sha')
   gh api --method POST "repos/$repo/git/refs" \
     -f "ref=refs/heads/$branch" -f "sha=$base_sha" --jq '.ref'
 )
 ```
 
-After GitHub confirms creation, fetch the new remote branch and create a local tracking branch in the owner's checkout. If the reference already exists or the request outcome is uncertain, check the remote branch and PR history and coordinate a handoff before taking ownership. Preserve any pre-existing local commits on a uniquely named work branch. The release owner integrates contributions and opens or updates the single batch PR.
+## Contribute to the series
 
-## Choose the release commit
+1. Fetch the upstream development branch and start from its current commit. Use a separate worktree or checkout and a unique task identifier for each writer. With `origin` pointing to the project, a contributor can use `git fetch origin --prune` and `git switch -c dev-0.2.local/report-path-a13f --no-track origin/dev-0.2`. Keep the `.local/` branch in the local checkout.
+2. Before publishing, fetch the latest `dev-0.2`, review the diff against it, and check for an existing PR on the same task and for an existing remote branch with the intended name. Coordinate with an existing PR owner or use a new unique suffix if the branch name is taken.
+3. Rename the current local branch with `git branch -m dev-0.2.fix/report-path-a13f`. Publish it explicitly with `git push --set-upstream origin HEAD:refs/heads/dev-0.2.fix/report-path-a13f` and open a PR **into `dev-0.2`**. The maintainer reviews and merges the PR. GitHub can then clean up the `.fix/` branch.
 
-1. **Individual change.** Open a PR from the work branch to the branch it changes. Use `main` for the current line, or the applicable maintenance branch for an older line.
-2. **Current release batch.** If the release uses a maintenance branch, merge the `dev-MAJOR.MINOR.PATCH` PR into that branch, then use a PR to bring the batch into `main`. Use the `main` commit that passes CI as the release commit. Before preparing another patch on the maintenance branch, make sure it contains the released content.
-3. **Older release line.** Use the supported maintenance branch as the base for the fix and its PR. Tag the verified commit on that branch. Bring the fix to `main` in a separate PR if it still applies.
+## Publish and roll over
+
+1. **Freeze the candidate.** The maintainer decides which changes are ready, pauses series merges, and records the candidate SHA on `dev-0.2`. Create `release/0.2.0` from that SHA and merge its PR into `main`. Verify CI on the exact merged commit. The promotion branch is eligible for automatic deletion.
+2. **Publish from the verified commit.** When moving to the next series, create `dev-0.3` from that verified `main` commit. Tag the same commit as `v0.2.0` and publish the matching GitHub Release. Choose the actual three-component version for each release, including later patches in the same series.
+3. **Retire the previous series.** After publication, resolve or retarget any open PRs aimed at `dev-0.2`. If `0.2.x` remains supported, create or synchronize the protected `0.2` maintenance branch with the released history, preserving any newer maintenance commits. Delete `dev-0.2` when its active development is finished and the release is confirmed.
+
+For later patches to a retired series, open fix PRs against its numeric maintenance branch, tag the verified maintenance commit, and forward-port applicable fixes to the active line in a separate PR.
 
 ## Release checklist
 
