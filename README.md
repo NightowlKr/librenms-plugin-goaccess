@@ -55,9 +55,11 @@ The implementation follows the real `ExamplePlugin` and Hook classes at official
 
 Run on the LibreNMS server. These commands create a separate checkout at the operational path and link only the plugin source directory. They do not switch or modify the LibreNMS repository branch. The checkout is owned and updated by `librenms`, so a global `safe.directory` exception is not needed.
 
+The commands below install the new layout from `main`. The [v0.1.4 release](https://github.com/NightowlKr/librenms-plugin-goaccess/releases/tag/v0.1.4) uses the original top-level `GoAccess/` directory. If you pin a revision for deployment, choose a reviewed tag or commit that contains `app/Plugins/GoAccess/`.
+
 ```sh
 sudo install -d -o librenms -g librenms /opt/librenms-plugins
-sudo -u librenms git clone \
+sudo -u librenms git clone --branch main \
   https://github.com/NightowlKr/librenms-plugin-goaccess.git \
   /opt/librenms-plugins/librenms-plugin-goaccess
 ```
@@ -89,20 +91,31 @@ LibreNMS discovers the directory symlink with its normal Plugin v2 loader. The c
 
 ### Migrating an existing v0.1.4 layout
 
-The published v0.1.4 tag uses the old top-level `GoAccess/` source directory and may be checked out at `/opt/librenms-plugins/GoAccess`. Do not pull the layout change into that live checkout in place: the old link would temporarily lose its target. Preserve local work and clone the renamed project at its new path instead:
+Find the existing checkout from the live symlink before cloning. The original v0.1.4 instructions used `/opt/librenms-plugins/GoAccess-Plugin-for-LibreNMS`, and some installations use `/opt/librenms-plugins/GoAccess`. Run Git commands for the old checkout as its owner if it differs from `librenms`.
 
 ```sh
-sudo -u librenms git -C /opt/librenms-plugins/GoAccess status --short
-sudo -u librenms git -C /opt/librenms ls-files -- app/Plugins/GoAccess
-readlink -f /opt/librenms/app/Plugins/GoAccess
+(
+  set -eu
+  link=/opt/librenms/app/Plugins/GoAccess
+  test -L "$link"
+  old_source=$(readlink -e -- "$link")
+  old_checkout=$(sudo -u librenms git -C "$old_source" rev-parse --show-toplevel)
+  printf 'Current plugin source: %s\nCurrent checkout: %s\n' "$old_source" "$old_checkout"
+  sudo -u librenms git -C "$old_checkout" status --short
+  sudo -u librenms git -C /opt/librenms ls-files -- app/Plugins/GoAccess
+)
+```
 
-sudo -u librenms git clone \
+If the path is a real directory or a broken link, the target is not the expected checkout, or `ls-files` lists any entries, review the existing installation before continuing. Leave the old checkout in place so its source and local changes are available for rollback. Prepare `/opt/librenms-plugins` as shown under Install if needed, then clone the new layout:
+
+```sh
+sudo -u librenms git clone --branch main \
   https://github.com/NightowlKr/librenms-plugin-goaccess.git \
   /opt/librenms-plugins/librenms-plugin-goaccess
 test -f /opt/librenms-plugins/librenms-plugin-goaccess/app/Plugins/GoAccess/Menu.php
 ```
 
-If `ls-files` lists anything, or the live path is a real directory, resolve that separately before migration. If the old link contains your generated report or database, back them up, move the report and GoAccess job paths to external runtime storage, and confirm that LibreNMS reads the report from its new location before switching the link. Existing settings and jobs that already point to external storage can keep those paths.
+If the HTML report or persisted database lives in the old checkout or under the live plugin path, pause the GoAccess writer, back up the data, and copy it to external runtime storage. Update the GoAccess job's output and database paths, restart the job, and set the new HTML path in **Plugin Admin → GoAccess Settings**. Confirm that LibreNMS can display the report from that path before switching the link. Jobs and plugin settings that already point to external storage can keep those paths.
 
 Use a maintenance window for the link switch. This block prints the old link target for rollback, checks the new checkout, and stages the new symlink in a hidden directory outside the plugin discovery glob:
 
@@ -115,7 +128,8 @@ Use a maintenance window for the link switch. This block prints the old link tar
   test -z "$tracked"
   test -L "$link"
   test -f "$target/Menu.php"
-  printf 'Previous target: %s\n' "$(readlink -f "$link")"
+  previous_target=$(readlink -e -- "$link")
+  printf 'Previous target: %s\n' "$previous_target"
 
   staging=$(sudo -u librenms mktemp -d /opt/librenms/app/Plugins/.goaccess-switch.XXXXXX)
   trap 'sudo -u librenms rm -f -- "$staging/GoAccess"; sudo -u librenms rmdir -- "$staging"' EXIT
@@ -125,7 +139,7 @@ Use a maintenance window for the link switch. This block prints the old link tar
 )
 ```
 
-The old checkout remains untouched at `/opt/librenms-plugins/GoAccess`. Keep it until the plugin and report have been verified, then archive or remove it according to your normal change procedure.
+Keep the old checkout at its original location until you verify the plugin and report. Save the printed target if you need to roll back to the previous layout.
 
 ## Security and operational boundaries
 
@@ -139,13 +153,15 @@ The old checkout remains untouched at `/opt/librenms-plugins/GoAccess`. Keep it 
 
 ## Update and rollback
 
-Keep generated reports and persistent DB files in `/var/lib/goaccess` so source updates remain independent. `update.sh` refuses a dirty worktree, requires a branch with an upstream, fetches tags, and permits only a fast-forward merge. It also verifies that the live symlink still targets this checkout.
+Keep generated reports and persistent DB files in `/var/lib/goaccess` so source updates remain independent. `update.sh` requires a clean worktree and a branch that tracks a remote, fetches tags, and permits only a fast-forward merge. Before fetching, it reuses the correct live symlink or creates it if nothing exists at the link path. It stops if the path contains a file, directory, or symlink to a different target.
 
 ```sh
 sudo -u librenms /opt/librenms-plugins/librenms-plugin-goaccess/scripts/update.sh
 ```
 
-For a production release pin, fetch tags, inspect the release, and check out the selected tag explicitly. A detached tag requires a manual update. Roll back to a reviewed tag with the same layout, or point the live symlink back to the preserved checkout when rolling back across the layout change. Settings are stored in the existing LibreNMS `plugins` table. Disable the plugin through Plugin Admin before uninstalling, and remove only the symlink after confirming its target.
+For a production release pin, fetch tags and inspect the selected revision before checkout. A detached revision requires a manual update. Roll back in place only to a reviewed revision with the same layout. To return to v0.1.4, follow the link-switch procedure above with the recorded old source as `target`. Checking out v0.1.4 in the new checkout would remove `app/Plugins/GoAccess/` and leave the live symlink dangling.
+
+Settings are stored in the existing LibreNMS `plugins` table. Disable the plugin through Plugin Admin before uninstalling, and remove only the symlink after confirming its target.
 
 ## Verification
 
