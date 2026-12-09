@@ -10,6 +10,20 @@
 | `0.2` | Maintenance branch for a supported `0.2.x` line. |
 | `v0.2.0`, `v0.2.10` | Tags for exact release commits, with three unpadded version components. |
 
+## Choose the version number
+
+Use [Semantic Versioning](https://semver.org/spec/v2.0.0.html). For this plugin, compatibility includes the documented install and update procedures, existing plugin settings, and supported LibreNMS and PHP versions.
+
+| Component | When to increment | Example |
+| --- | --- | --- |
+| Major (first) | For a stable release line, make an incompatible change to the supported interface, configuration, or deployment contract. Publish `v1.0.0` when the first stable contract is ready. | A stable release requires administrators to migrate existing settings, so `v1.4.3` becomes `v2.0.0`. |
+| Minor (second) | Add functionality that works with existing supported installations and settings, or announce a deprecation. | A compatible report-display option takes `v0.2.1` to `v0.3.0`. |
+| Patch (third) | Correct a bug while keeping existing supported installations and settings compatible. | Fix a report-rendering error in `v0.2.0` to release `v0.2.1`. |
+
+While the major version is `0`, this project also uses a minor bump for a planned incompatible change and documents the migration in the release notes. The move from `v0.1.4` to the proposed `v0.2.0` layout is one example. Compare the candidate with the published release it supersedes. For a maintenance patch, compare with the latest release in that series. Choose the highest applicable bump across all included changes, and reset the lower components to `0` when increasing a higher component.
+
+Use `MAJOR.MINOR` for the series branch names (`dev-0.2`, `release/0.2`, and `0.2`). Use `vMAJOR.MINOR.PATCH` for the release tag (`v0.2.0` or `v0.2.10`), without leading zeros. The numeric branch deletion protection matches `0.2`. A branch named `0.2.0` falls outside that rule.
+
 ## Branch cleanup after merge
 
 The repository has [automatic deletion of eligible PR head branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-the-automatic-deletion-of-branches) enabled. The head is the source branch of the PR.
@@ -56,6 +70,7 @@ For later patches to a retired series, open fix PRs against its numeric maintena
 
 ## Release checklist
 
+- Choose the next tag using the [version criteria](#choose-the-version-number).
 - Confirm the version shown in [GoAccess Settings](../app/Plugins/GoAccess/resources/views/settings.blade.php) matches the planned tag.
 - Confirm PHP and browser checks passed for the exact commit to be tagged. For a layout change, verify an existing-install migration and rollback and describe both in the release notes.
 - Check whether the proposed tag or GitHub Release already exists. The designated release owner creates the tag on the verified commit and publishes the matching GitHub Release. Preserve existing published tags. Keep the latest release designation on the current line when publishing an older-line patch.
