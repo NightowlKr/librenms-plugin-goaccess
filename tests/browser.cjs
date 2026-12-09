@@ -18,7 +18,7 @@ const { chromium } = require('playwright');
         const appSource = fs.readFileSync(process.argv[5], 'utf8');
         const exportBody = appSource.match(/downloadJSON:\s*function\s*\(e\)\s*{([\s\S]*?)\n\s*},/)[1];
         const exportData = {requests: {data: [{data: '/index.html', hits: 3}]}, general: {total_requests: 3}};
-        const iframeSandbox = fs.readFileSync(path.resolve(__dirname, '../GoAccess/resources/views/page.blade.php'), 'utf8').match(/sandbox="([^"]+)"/)[1];
+        const iframeSandbox = fs.readFileSync(path.resolve(__dirname, '../app/Plugins/GoAccess/resources/views/page.blade.php'), 'utf8').match(/sandbox="([^"]+)"/)[1];
         fs.writeFileSync(fixture, `<style>.toggle-panel, nav i { display:inline-block; width:18px; height:18px; }</style><p id="status">No authentication provided.</p>
 <nav style="position:fixed;top:0;right:0;background:white;z-index:2"></nav>
 <div id="settings"></div>
@@ -36,7 +36,7 @@ try { parent.document.body.dataset.reportEscaped = 'yes'; } catch (error) {}
         const linuxPath = fixture.replaceAll('\\', '/').replace(/^[A-Za-z]:/, '');
         const report = execFileSync(process.argv[2], ['-r',
             'require $argv[1]; echo \\App\\Plugins\\GoAccess\\Support\\Report::document($argv[2]);',
-            path.resolve(__dirname, '../GoAccess/Support/Report.php'), linuxPath], {encoding: 'utf8'});
+            path.resolve(__dirname, '../app/Plugins/GoAccess/Support/Report.php'), linuxPath], {encoding: 'utf8'});
         browser = await chromium.launch(process.env.GOACCESS_BROWSER_CHANNEL ? {channel: process.env.GOACCESS_BROWSER_CHANNEL} : {});
         const page = await browser.newPage();
         page.setDefaultTimeout(5000);

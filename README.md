@@ -1,6 +1,10 @@
-# GoAccess Plugin for LibreNMS
+# librenms-plugin-goaccess
 
-**v0.1.4** — a standalone LibreNMS Plugin v2 for displaying a private, static GoAccess HTML report inside LibreNMS. No LibreNMS core changes, database migrations, or fork branch changes are required.
+A standalone LibreNMS Plugin v2 for displaying a private, static GoAccess HTML report inside LibreNMS. No LibreNMS core changes, database migrations, or fork branch changes are required.
+
+The current source tree mirrors LibreNMS's plugin location under `app/Plugins/GoAccess`. The checkout lives at `/opt/librenms-plugins/librenms-plugin-goaccess` while LibreNMS sees only the plugin directory through `/opt/librenms/app/Plugins/GoAccess`.
+
+## Published release history
 
 v0.1.4 enables **Settings → File Options → Export as JSON** by adding `allow-downloads` to the report iframe. GoAccess's original export code creates a local `data:` download; it does not call a server endpoint. Browser tests execute the real `downloadJSON()` method from GoAccess 1.9.4 and the newer pinned source, then verify the downloaded filename and parsed JSON contents. Parent DOM access and network requests remain blocked.
 
@@ -9,6 +13,19 @@ v0.1.3 fixes PANELS label links opening a login page inside the report. A `srcdo
 v0.1.2 fixes reports stuck at `No authentication provided.`: GoAccess displays this status before initializing its static dashboard. Its bundled Hogan template compiler uses `new Function()`, which requires CSP `unsafe-eval`. This is now allowed only in the report's sandboxed, opaque-origin iframe. Network connections and access to the parent LibreNMS page remain blocked. A real Chromium test compiles a template with the official GoAccess Hogan engine, verifies its rendered output, and checks parent DOM and network isolation.
 
 v0.1.1 fixes the `Missing view` fallback on settings and report pages: Hook authorization now injects `Illuminate\Contracts\Auth\Authenticatable`, as in ExamplePlugin, so Laravel supplies the signed-in user instead of constructing an empty `App\Models\User`. Regression tests now exercise authorization through the actual container and `PluginManager::call()`.
+
+## Repository layout
+
+```text
+librenms-plugin-goaccess/
+├── app/Plugins/GoAccess/   # LibreNMS Plugin v2 source
+├── scripts/                # safe install and fast-forward update helpers
+├── tests/
+├── .gitignore
+└── README.md
+```
+
+PHP namespaces remain `App\Plugins\GoAccess`; only the repository-relative source path changes. Generated reports, GoAccess persistent databases and logs are runtime data, not source. Keep them outside the checkout, preferably under `/var/lib/goaccess`, and do not force-add them to Git. Common HTML, DB, SQLite and log files are ignored as a second line of defense.
 
 ## Features
 
@@ -36,20 +53,29 @@ The implementation follows the real `ExamplePlugin` and Hook classes at official
 
 ## Install
 
-Run on the LibreNMS server, adjusting the installation location if needed. These commands create a separate checkout and link only the plugin folder. They do not switch or modify the LibreNMS repository branch.
+Run on the LibreNMS server. These commands create a separate checkout at the operational path and link only the plugin source directory. They do not switch or modify the LibreNMS repository branch. The checkout is owned and updated by `librenms`, so a global `safe.directory` exception is not needed.
 
 ```sh
 sudo install -d -o librenms -g librenms /opt/librenms-plugins
-sudo -u librenms git clone --branch v0.1.4 --depth 1 \
-  https://github.com/NightowlKr/GoAccess-Plugin-for-LibreNMS.git \
-  /opt/librenms-plugins/GoAccess-Plugin-for-LibreNMS
+sudo -u librenms git clone \
+  https://github.com/NightowlKr/librenms-plugin-goaccess.git \
+  /opt/librenms-plugins/librenms-plugin-goaccess
 ```
 
-Before linking, inspect `/opt/librenms/app/Plugins/GoAccess`. If it already exists (including the default report), back it up and reconcile it manually. Do not overwrite it or use `ln -sf`. Once the destination does not exist:
+Before linking, inspect `/opt/librenms/app/Plugins/GoAccess`. If it already exists as a directory or points somewhere else, preserve and reconcile it manually. The installer deliberately refuses to replace either case; it never uses `ln -sf`.
+
+```sh
+sudo -u librenms /opt/librenms-plugins/librenms-plugin-goaccess/scripts/install.sh
+
+readlink -f /opt/librenms/app/Plugins/GoAccess
+# expected: /opt/librenms-plugins/librenms-plugin-goaccess/app/Plugins/GoAccess
+```
+
+The equivalent link command, after confirming that the destination does not exist, is:
 
 ```sh
 sudo -u librenms ln -sT \
-  /opt/librenms-plugins/GoAccess-Plugin-for-LibreNMS/GoAccess \
+  /opt/librenms-plugins/librenms-plugin-goaccess/app/Plugins/GoAccess \
   /opt/librenms/app/Plugins/GoAccess
 ```
 
@@ -59,7 +85,47 @@ sudo -u librenms ln -sT \
 4. Enter the absolute report path, click **Save**, and check the validation message.
 5. Open **Plugins → GoAccess**. If the plugin is not discovered, consult your installation's normal PHP/opcache reload procedure. No new route needs to be registered.
 
-The symlink may appear as an untracked item in the LibreNMS checkout. Do not add it to your LibreNMS fork. Reports are excluded from this plugin repository by `.gitignore`.
+LibreNMS discovers the directory symlink with its normal Plugin v2 loader. The checked `master-Operation` revision of [the LibreNMS fork](https://github.com/NightowlKr/librenms/tree/085fdd96d39501c944740ce87c65a1dd3aa0c65a/app/Plugins) has no tracked `app/Plugins/GoAccess` entry. Its `app/Plugins/.gitignore` excludes this symlink. Leave the link outside Git, and keep reports and persistent DB files under a separate runtime path.
+
+### Migrating an existing v0.1.4 layout
+
+The published v0.1.4 tag uses the old top-level `GoAccess/` source directory and may be checked out at `/opt/librenms-plugins/GoAccess`. Do not pull the layout change into that live checkout in place: the old link would temporarily lose its target. Preserve local work and clone the renamed project at its new path instead:
+
+```sh
+sudo -u librenms git -C /opt/librenms-plugins/GoAccess status --short
+sudo -u librenms git -C /opt/librenms ls-files -- app/Plugins/GoAccess
+readlink -f /opt/librenms/app/Plugins/GoAccess
+
+sudo -u librenms git clone \
+  https://github.com/NightowlKr/librenms-plugin-goaccess.git \
+  /opt/librenms-plugins/librenms-plugin-goaccess
+test -f /opt/librenms-plugins/librenms-plugin-goaccess/app/Plugins/GoAccess/Menu.php
+```
+
+If `ls-files` lists anything, or the live path is a real directory, resolve that separately before migration. If the old link contains your generated report or database, back them up, move the report and GoAccess job paths to external runtime storage, and confirm that LibreNMS reads the report from its new location before switching the link. Existing settings and jobs that already point to external storage can keep those paths.
+
+Use a maintenance window for the link switch. This block prints the old link target for rollback, checks the new checkout, and stages the new symlink in a hidden directory outside the plugin discovery glob:
+
+```sh
+(
+  set -eu
+  link=/opt/librenms/app/Plugins/GoAccess
+  target=/opt/librenms-plugins/librenms-plugin-goaccess/app/Plugins/GoAccess
+  tracked=$(sudo -u librenms git -C /opt/librenms ls-files -- app/Plugins/GoAccess)
+  test -z "$tracked"
+  test -L "$link"
+  test -f "$target/Menu.php"
+  printf 'Previous target: %s\n' "$(readlink -f "$link")"
+
+  staging=$(sudo -u librenms mktemp -d /opt/librenms/app/Plugins/.goaccess-switch.XXXXXX)
+  trap 'sudo -u librenms rm -f -- "$staging/GoAccess"; sudo -u librenms rmdir -- "$staging"' EXIT
+  sudo -u librenms ln -sT -- "$target" "$staging/GoAccess"
+  sudo -u librenms mv -T -- "$staging/GoAccess" "$link"
+  readlink -f "$link"
+)
+```
+
+The old checkout remains untouched at `/opt/librenms-plugins/GoAccess`. Keep it until the plugin and report have been verified, then archive or remove it according to your normal change procedure.
 
 ## Security and operational boundaries
 
@@ -73,15 +139,13 @@ The symlink may appear as an untracked item in the LibreNMS checkout. Do not add
 
 ## Update and rollback
 
-Keep generated reports in `/var/lib/goaccess` so releases can be replaced independently. From the separate checkout:
+Keep generated reports and persistent DB files in `/var/lib/goaccess` so source updates remain independent. `update.sh` refuses a dirty worktree, requires a branch with an upstream, fetches tags, and permits only a fast-forward merge. It also verifies that the live symlink still targets this checkout.
 
 ```sh
-cd /opt/librenms-plugins/GoAccess-Plugin-for-LibreNMS
-sudo -u librenms git fetch --tags origin
-sudo -u librenms git checkout --detach v0.1.4
+sudo -u librenms /opt/librenms-plugins/librenms-plugin-goaccess/scripts/update.sh
 ```
 
-Replace the tag with a reviewed newer release to update; check out the prior tag to roll back. Do not use a hard reset or clean command on a directory containing reports. Settings remain in LibreNMS's existing `plugins` table. Disable the plugin through Plugin Admin before uninstalling; remove only its symlink after confirming the target.
+For a production release pin, fetch tags, inspect the release, and check out the selected tag explicitly. A detached tag requires a manual update. Roll back to a reviewed tag with the same layout, or point the live symlink back to the preserved checkout when rolling back across the layout change. Settings are stored in the existing LibreNMS `plugins` table. Disable the plugin through Plugin Admin before uninstalling, and remove only the symlink after confirming its target.
 
 ## Verification
 
@@ -89,7 +153,9 @@ Given a LibreNMS checkout with Composer dependencies installed:
 
 ```sh
 php tests/run.php /path/to/librenms
-find GoAccess tests -name '*.php' -print0 | xargs -0 -n1 php -l
+find app/Plugins/GoAccess tests -name '*.php' -print0 | xargs -0 -n1 php -l
+for script in scripts/*.sh tests/shell.sh; do sh -n "$script" || exit; done
+sh tests/shell.sh
 ```
 
 The isolated harness uses real LibreNMS Hook classes and final `handle()` methods, Laravel Gate with role objects, Blade, the Plugin model, PluginManager, and an in-memory SQLite database. It checks role access, settings persistence, injected settings, invalid paths, oversized/empty files, HTML escaping and iframe policy. Linux also checks symlink target rejection. It does not modify the referenced checkout or connect to a production database.
