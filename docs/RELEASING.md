@@ -10,7 +10,18 @@
 | `0.2` | Maintenance branch for a supported `0.2.x` line. |
 | `v0.2.0`, `v0.2.10` | Tags for exact release commits, with three unpadded version components. |
 
-GitHub automatically deletes eligible PR head branches after merge. The [deletion protection ruleset](https://github.com/NightowlKr/librenms-plugin-goaccess/rules/29128098) covers numeric maintenance branches such as `0.2` and `0.10`. The shared development branch stays open during work by serving as the target of contributor PRs. At release time a separate `release/` branch serves as the head of the PR into `main`, so the maintainer controls when to delete the old development branch.
+## Branch cleanup after merge
+
+The repository has [automatic deletion of eligible PR head branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-the-automatic-deletion-of-branches) enabled. The head is the source branch of the PR.
+
+| Branch | Cleanup in this workflow |
+| --- | --- |
+| `dev-0.2.fix/report-path-a13f` | Eligible for automatic deletion when its PR into `dev-0.2` merges. |
+| `release/0.2.0` | Eligible for automatic deletion when its PR into `main` merges. |
+| `dev-0.2` | Receives contributor PRs as their base. The release owner retires it after publication and review of open PRs. |
+| `0.2` | Covered by the [deletion protection ruleset](https://github.com/NightowlKr/librenms-plugin-goaccess/rules/29128098) for numeric maintenance branches. |
+
+Use `release/MAJOR.MINOR.PATCH` as the head of every promotion PR into `main`. A direct `dev-0.2` to `main` PR would make `dev-0.2` eligible for deletion as soon as the PR merges, before the tag and Release are published.
 
 ## Open a development series
 
