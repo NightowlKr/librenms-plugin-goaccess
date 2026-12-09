@@ -6,7 +6,7 @@
 | `dev-0.2` | Shared integration branch for the `0.2.x` development series. |
 | `dev-0.2.local/report-path-a13f` | One contributor's local work branch. |
 | `dev-0.2.fix/report-path-a13f` | The published branch for that contributor's PR to `dev-0.2`. |
-| `release/0.2.0` | Temporary branch used to promote one frozen candidate to `main`. |
+| `release/0.2` | Temporary branch used to promote one frozen candidate from the `0.2.x` series to `main`. |
 | `0.2` | Maintenance branch for a supported `0.2.x` line. |
 | `v0.2.0`, `v0.2.10` | Tags for exact release commits, with three unpadded version components. |
 
@@ -17,11 +17,11 @@ The repository has [automatic deletion of eligible PR head branches](https://doc
 | Branch | Cleanup in this workflow |
 | --- | --- |
 | `dev-0.2.fix/report-path-a13f` | Eligible for automatic deletion when its PR into `dev-0.2` merges. |
-| `release/0.2.0` | Eligible for automatic deletion when its PR into `main` merges. |
+| `release/0.2` | Eligible for automatic deletion when its PR into `main` merges. |
 | `dev-0.2` | Receives contributor PRs as their base. The release owner retires it after publication and review of open PRs. |
 | `0.2` | Covered by the [deletion protection ruleset](https://github.com/NightowlKr/librenms-plugin-goaccess/rules/29128098) for numeric maintenance branches. |
 
-Use `release/MAJOR.MINOR.PATCH` as the head of every promotion PR into `main`. A direct `dev-0.2` to `main` PR would make `dev-0.2` eligible for deletion as soon as the PR merges, before the tag and Release are published.
+Use `release/MAJOR.MINOR` as the head of every promotion PR into `main`. A direct `dev-0.2` to `main` PR would make `dev-0.2` eligible for deletion as soon as the PR merges, before the tag and Release are published.
 
 ## Open a development series
 
@@ -48,7 +48,7 @@ This example opens `dev-0.2` from a reviewed `main` tip. The release owner can a
 
 ## Publish and roll over
 
-1. **Freeze the candidate.** The maintainer decides which changes are ready, pauses series merges, and records the candidate SHA on `dev-0.2`. Create `release/0.2.0` from that SHA and merge its PR into `main`. Verify CI on the exact merged commit. The promotion branch is eligible for automatic deletion.
+1. **Freeze the candidate.** The maintainer decides which changes are ready, pauses series merges, and records the candidate SHA on `dev-0.2`. Create `release/0.2` from that SHA and merge its PR into `main`. Verify CI on the exact merged commit. Keep one promotion PR per series open at a time. For a later patch on the active series, create a fresh `release/0.2` from its own candidate after the preceding release is complete and the previous branch has been deleted. If the name is still in use, review the existing branch and PR before proceeding.
 2. **Publish from the verified commit.** When moving to the next series, create `dev-0.3` from that verified `main` commit. Tag the same commit as `v0.2.0` and publish the matching GitHub Release. Choose the actual three-component version for each release, including later patches in the same series.
 3. **Retire the previous series.** After publication, resolve or retarget any open PRs aimed at `dev-0.2`. If `0.2.x` remains supported, create or synchronize the protected `0.2` maintenance branch with the released history, preserving any newer maintenance commits. Delete `dev-0.2` when its active development is finished and the release is confirmed.
 
