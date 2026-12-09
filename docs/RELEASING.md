@@ -10,6 +10,35 @@
 
 GitHub automatically deletes eligible PR head branches after merge. A [deletion protection ruleset](https://github.com/NightowlKr/librenms-plugin-goaccess/rules/29128098) covers branch names made from two numeric components, including future names such as `0.3` and `0.10`. Temporary names such as `dev-0.3.0` are eligible for cleanup. Keep a release series branch for as long as that series is supported.
 
+## Reserve a release work branch
+
+Assign one release owner before starting a batch. The owner checks for an existing PR or release tag, then claims the branch with GitHub's [Create a reference](https://docs.github.com/en/rest/git/refs#create-a-reference) endpoint. A local branch check cannot detect another agent's clone. The create-only request lets one caller claim an unused remote name even when two callers check it at the same time.
+
+Example for a new `v0.2.0` batch. Set `base` to the existing maintenance branch or to `main` when the batch goes directly into `main`.
+
+```sh
+(
+  set -eu
+  repo=NightowlKr/librenms-plugin-goaccess
+  version=0.2.0
+  branch="dev-$version"
+  base=0.2
+
+  prior_prs=$(gh pr list --repo "$repo" --head "$branch" --state all --json number --jq 'length')
+  tag_ref=$(git ls-remote --tags "https://github.com/$repo.git" "refs/tags/v$version")
+  if [ "$prior_prs" -ne 0 ] || [ -n "$tag_ref" ]; then
+    printf 'Existing PR history or release tag for %s. Coordinate with the release owner.\n' "$version" >&2
+    exit 1
+  fi
+
+  base_sha=$(gh api --method GET "repos/$repo/git/ref/heads/$base" --jq '.object.sha')
+  gh api --method POST "repos/$repo/git/refs" \
+    -f "ref=refs/heads/$branch" -f "sha=$base_sha" --jq '.ref'
+)
+```
+
+After GitHub confirms creation, fetch the new remote branch and create a local tracking branch in the owner's checkout. If the reference already exists or the request outcome is uncertain, check the remote branch and PR history and coordinate a handoff before taking ownership. Preserve any pre-existing local commits on a uniquely named work branch. The release owner integrates contributions and opens or updates the single batch PR.
+
 ## Choose the release commit
 
 1. **Individual change.** Open a PR from the work branch to the branch it changes. Use `main` for the current line, or the applicable maintenance branch for an older line.
