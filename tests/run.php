@@ -11,7 +11,7 @@ require $core . '/vendor/autoload.php';
 spl_autoload_register(function (string $class): void {
     $prefix = 'App\\Plugins\\GoAccess\\';
     if (str_starts_with($class, $prefix)) {
-        require __DIR__ . '/../GoAccess/' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
+        require __DIR__ . '/../app/Plugins/GoAccess/' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
     }
 }, true, true);
 
@@ -117,7 +117,7 @@ try {
     // Compile and execute actual Blade views, checking attribute escaping.
     $files = new \Illuminate\Filesystem\Filesystem;
     $compiler = new \Illuminate\View\Compilers\BladeCompiler($files, $dir);
-    $blade = $compiler->compileString(file_get_contents(__DIR__ . '/../GoAccess/resources/views/page.blade.php'));
+    $blade = $compiler->compileString(file_get_contents(__DIR__ . '/../app/Plugins/GoAccess/resources/views/page.blade.php'));
     $reportError = null;
     $report = '\"><img src=x onerror=alert(1)>';
     ob_start();
@@ -134,10 +134,10 @@ try {
     check(! str_contains($rendered, '<iframe'), 'Error does not render report iframe');
     check(! str_contains($rendered, '<script>'), 'Errors are escaped');
     foreach (['menu', 'settings'] as $name) {
-        $compiled = $compiler->compileString(file_get_contents(__DIR__ . '/../GoAccess/resources/views/' . $name . '.blade.php'));
+        $compiled = $compiler->compileString(file_get_contents(__DIR__ . '/../app/Plugins/GoAccess/resources/views/' . $name . '.blade.php'));
         check(strlen($compiled) > 0, "$name Blade compiles");
     }
-    check(str_contains(file_get_contents(__DIR__ . '/../GoAccess/resources/views/settings.blade.php'), '@csrf'), 'Settings uses host CSRF protection');
+    check(str_contains(file_get_contents(__DIR__ . '/../app/Plugins/GoAccess/resources/views/settings.blade.php'), '@csrf'), 'Settings uses host CSRF protection');
 
     // Actual LibreNMS Plugin model and PluginManager, isolated SQLite DB.
     $db->getConnection()->getSchemaBuilder()->create('plugins', function ($table): void {
@@ -167,6 +167,40 @@ try {
         check(count($result) === ($role === 'user' ? 0 : 1), "Actual manager page dispatch for $role");
         if ($role !== 'user') {
             check(str_contains($result[0]['report'], 'Traffic'), 'Authorized manager dispatch returns report');
+        }
+    }
+
+    if (PHP_OS_FAMILY === 'Linux') {
+        $pluginParent = $dir . '/app/Plugins';
+        $pluginLink = $pluginParent . '/GoAccess';
+        $pluginSource = __DIR__ . '/../app/Plugins/GoAccess';
+        mkdir($pluginParent, 0700, true);
+        try {
+            check(symlink(realpath($pluginSource), $pluginLink), 'Create external plugin directory symlink');
+            $app->setBasePath($dir);
+            $app['config']->set('view.paths', []);
+            $app->instance('files', $files);
+            $app->register(\Illuminate\View\ViewServiceProvider::class);
+            $provider = new class ($app) extends \App\Providers\PluginProvider {
+                public function discover(\App\Plugins\PluginManager $manager): void
+                {
+                    $this->loadLocalPlugins($manager);
+                }
+            };
+            $discovered = new \App\Plugins\PluginManager;
+            $provider->discover($discovered);
+            $auth->current = user('admin');
+            $result = $discovered->call(\LibreNMS\Interfaces\Plugins\Hooks\SinglePageHook::class, [], 'GoAccess');
+            check(count($result) === 1 && str_contains($result[0]['report'], 'Traffic'), 'LibreNMS discovers the symlinked GoAccess page');
+            $view = $app->make('view')->getFinder()->find('GoAccess::resources.views.page');
+            check(realpath($view) === realpath($pluginSource . '/resources/views/page.blade.php'), 'Discovered view points to external plugin source');
+        } finally {
+            $app->setBasePath($core);
+            if (is_link($pluginLink)) {
+                unlink($pluginLink);
+            }
+            rmdir($pluginParent);
+            rmdir(dirname($pluginParent));
         }
     }
 

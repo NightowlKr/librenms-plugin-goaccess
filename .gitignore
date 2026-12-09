@@ -2,6 +2,13 @@
 *.html
 *.htm
 *.log
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+/data/
+/reports/
+/var/
 .env
 .env.*
 /vendor/
